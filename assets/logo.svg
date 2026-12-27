@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>ai-fs-proxy</title>
+  <rect width="512" height="512" fill="#2c3e70"/>
+  <path d="M72 112 H212 L252 160 H440 V408 H72 Z" fill="#ffffff"/>
+  <path d="M152 244 H352 M312 204 L352 244 L312 284" fill="none" stroke="#2c3e70" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M360 336 H160 M200 296 L160 336 L200 376" fill="none" stroke="#e4572e" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

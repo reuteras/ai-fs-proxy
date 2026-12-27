@@ -1,5 +1,7 @@
 # Filesystem HTTP Proxy for Air-Gapped AI Access
 
+<img src="assets/logo.png" alt="ai-fs-proxy icon" width="96">
+
 Tunnels OpenAI-compatible API requests through a shared filesystem (e.g. a mapped network drive) between two Windows machines.
 
 ## Architecture
