@@ -279,7 +279,7 @@ class TestRequestId(ServerTestCase):
     """The id names the response files and comes from the client side."""
 
     def files(self):
-        return sorted(str(p.relative_to(self.queue.parent)) for p in self.queue.parent.rglob("*") if p.is_file())
+        return sorted(p.relative_to(self.queue.parent).as_posix() for p in self.queue.parent.rglob("*") if p.is_file())
 
     def setUp(self):
         super().setUp()
