@@ -15,6 +15,8 @@ import fs_proxy_server as s
 
 logging.disable(logging.CRITICAL)
 
+RID = "0f8fad5b-d9cb-469f-a165-70867728950e"  # a request id, as the client makes them
+
 
 class TestUrlAllowed(unittest.TestCase):
     PREFIXES = (
@@ -144,12 +146,12 @@ class ServerTestCase(unittest.TestCase):
         return srv
 
     def request(self, srv, **data):
-        data.setdefault("id", "req-1")
+        data.setdefault("id", RID)
         path = srv.requests_dir / f"{data['id']}.json"
         path.write_text(json.dumps(data))
         srv.process_request(path)
 
-    def response(self, request_id="req-1"):
+    def response(self, request_id=RID):
         return json.loads((self.queue / "responses" / f"{request_id}.json").read_text())
 
 
@@ -184,7 +186,7 @@ class TestProcessRequest(ServerTestCase):
         self.assertEqual(call["data"], b"hi")
         self.assertTrue(call["allow_redirects"])
         resp = self.response()
-        self.assertEqual((resp["id"], resp["status_code"], resp["body"]), ("req-1", 201, '{"a": 1}'))
+        self.assertEqual((resp["id"], resp["status_code"], resp["body"]), (RID, 201, '{"a": 1}'))
         self.assertEqual(list((self.queue / "responses").glob("*.tmp")), [])
 
     def test_server_key_replaces_the_client_key(self):
@@ -257,10 +259,10 @@ class TestStreaming(ServerTestCase):
         self.request(srv, path="/v1/chat", stream=True)
         self.assertTrue(session.calls[0]["stream"])
         self.assertEqual(
-            self.files(), ["req-1-000000.json", "req-1-000001.json", "req-1-done.json", "req-1-meta.json"]
+            self.files(), [f"{RID}-000000.json", f"{RID}-000001.json", f"{RID}-done.json", f"{RID}-meta.json"]
         )
-        self.assertEqual((self.queue / "responses/req-1-000001.json").read_text(), '{"n": 2}')
-        meta = json.loads((self.queue / "responses/req-1-meta.json").read_text())
+        self.assertEqual((self.queue / f"responses/{RID}-000001.json").read_text(), '{"n": 2}')
+        meta = json.loads((self.queue / f"responses/{RID}-meta.json").read_text())
         self.assertEqual(meta["status_code"], 200)
         self.assertNotIn("body", meta)
 
@@ -268,9 +270,63 @@ class TestStreaming(ServerTestCase):
         session = FakeSession(FakeResponse(429, {"Content-Type": "application/json"}, '{"error": "slow down"}'))
         srv = self.server(session)
         self.request(srv, path="/v1/chat", stream=True)
-        self.assertEqual(self.files(), ["req-1-done.json", "req-1-meta.json"])
-        meta = json.loads((self.queue / "responses/req-1-meta.json").read_text())
+        self.assertEqual(self.files(), [f"{RID}-done.json", f"{RID}-meta.json"])
+        meta = json.loads((self.queue / f"responses/{RID}-meta.json").read_text())
         self.assertEqual((meta["status_code"], meta["body"]), (429, '{"error": "slow down"}'))
+
+
+class TestRequestId(ServerTestCase):
+    """The id names the response files and comes from the client side."""
+
+    def files(self):
+        return sorted(p.relative_to(self.queue.parent).as_posix() for p in self.queue.parent.rglob("*") if p.is_file())
+
+    def setUp(self):
+        super().setUp()
+        # The queue in a folder of its own, so a file written next to it shows.
+        self.queue = self.queue / "queue"
+
+    def test_ids_that_could_leave_responses_are_refused(self):
+        session = FakeSession()
+        srv = self.server(session)
+        bad_ids = [
+            "../escaped",
+            "../../escaped",
+            str(self.queue.parent / "absolute"),
+            "sub/dir",
+            "sub\\dir",
+            "..",
+            "CON",
+            "",
+            RID + "/../x",
+            RID.replace("-", ""),
+            RID + "0",
+            123,
+            None,
+            ["list"],
+        ]
+        for bad in bad_ids:
+            for stream in (False, True):
+                with self.subTest(id=bad, stream=stream):
+                    req = srv.requests_dir / "r.json"
+                    req.write_text(json.dumps({"id": bad, "path": "/v1/chat", "stream": stream}))
+                    srv.process_request(req)
+                    self.assertEqual(self.files(), ["queue/requests/r.json"])
+        self.assertEqual(session.calls, [])
+
+    def test_missing_id_or_not_an_object(self):
+        srv = self.server()
+        for data in ({"path": "/v1/chat"}, ["not", "an", "object"], "text"):
+            with self.subTest(data=data):
+                req = srv.requests_dir / "r.json"
+                req.write_text(json.dumps(data))
+                srv.process_request(req)
+                self.assertEqual(self.files(), ["queue/requests/r.json"])
+
+    def test_a_uuid_in_capitals_is_accepted(self):
+        srv = self.server()
+        self.request(srv, id=RID.upper(), path="/v1/chat")
+        self.assertTrue((self.queue / "responses" / f"{RID.upper()}.json").exists())
 
 
 class TestQueue(ServerTestCase):

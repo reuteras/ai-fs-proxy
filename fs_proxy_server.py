@@ -49,6 +49,10 @@ DEFAULT_API_BASE = "http://localhost:11434/v1"
 POLL_INTERVAL = 0.3  # seconds between scanning for new requests
 MAX_WORKERS = 4  # concurrent request handlers
 REQUEST_TIMEOUT = 120  # timeout for upstream HTTP requests
+# The id names the response files, and the client side writes it. Only a
+# UUID (what the client sends) is accepted: nothing else can leave
+# responses/ ("../x", an absolute path) or be a Windows device name (CON).
+REQUEST_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 
 
 def join_url(api_base: str, path: str) -> str:
@@ -188,7 +192,11 @@ class FileSystemProxyServer:
             log.error(f"Failed to read {req_file.name}: {e}")
             return
 
-        request_id = request_data["id"]
+        request_id = request_data.get("id") if isinstance(request_data, dict) else None
+        if not isinstance(request_id, str) or not REQUEST_ID_RE.fullmatch(request_id):
+            # No response file: without a safe id there is nowhere to put it.
+            log.error(f"Rejected {req_file.name}: invalid request id {request_id!r}")
+            return
         method = request_data.get("method", "POST").upper()
         path = request_data.get("path", "/")
         headers = request_data.get("headers", {})
