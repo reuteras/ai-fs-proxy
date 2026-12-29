@@ -1,0 +1,3 @@
+# The oldest Python the README supports. Without it ruff assumes a newer one
+# and suggests datetime.UTC (3.11+).
+target-version = "py310"

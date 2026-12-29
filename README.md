@@ -149,6 +149,14 @@ Quick test from the sandbox with curl:
 curl http://127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\": \"llama3\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}"
 ```
 
+Unit tests in `tests/` (stdlib `unittest`; upstream HTTP is faked) run in CI on
+Linux and Windows. Locally:
+
+```cmd
+pip install requests
+python -m unittest discover -s tests
+```
+
 ## How It Works
 
 1. The client exposes a local HTTP server that your AI agent talks to
