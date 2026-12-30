@@ -60,8 +60,10 @@ def join_url(api_base: str, path: str) -> str:
     base = api_base.rstrip("/")
     if not path.startswith("/"):
         path = "/" + path
-    base_last = "/" + base.rsplit("/", 1)[-1]
-    if path == base_last or path.startswith((base_last + "/", base_last + "?")):
+    # Only the path counts: the host in http://api is not a segment.
+    last = urlsplit(base).path.rsplit("/", 1)[-1]
+    base_last = "/" + last
+    if last and (path == base_last or path.startswith((base_last + "/", base_last + "?"))):
         path = path[len(base_last) :]
     return f"{base}{path}"
 
