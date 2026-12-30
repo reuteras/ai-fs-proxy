@@ -99,6 +99,11 @@ class TestJoinUrl(unittest.TestCase):
             ("http://h/v1", "/v1?x=1", "http://h/v1?x=1"),
             ("http://h/v1", "/v10/x", "http://h/v1/v10/x"),
             ("http://h:11434", "/v1/x", "http://h:11434/v1/x"),
+            # A host named as the first segment is not a duplicate.
+            ("http://api", "/api/generate", "http://api/api/generate"),
+            ("http://api/", "/api/generate", "http://api/api/generate"),
+            ("http://api/api", "/api/generate", "http://api/api/generate"),
+            ("http://h", "/", "http://h/"),
         ]
         for base, path, url in cases:
             with self.subTest(base=base, path=path):
