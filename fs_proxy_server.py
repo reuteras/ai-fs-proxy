@@ -28,12 +28,15 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import requests
 import urllib3
+
+# Keep in step with pyproject.toml (tests/test_version.py).
+__version__ = "0.1.0"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -276,7 +279,7 @@ class FileSystemProxyServer:
         # Build response envelope
         response_data = {
             "id": request_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "status_code": response.status_code,
             "headers": dict(response.headers),
             "body": response.text,
@@ -366,7 +369,7 @@ class FileSystemProxyServer:
         """Write an error response file."""
         response_data = {
             "id": request_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "status_code": status_code,
             "headers": {"Content-Type": "application/json"},
             "body": json.dumps(
@@ -425,6 +428,9 @@ class FileSystemProxyServer:
 def main():
     parser = argparse.ArgumentParser(description="Filesystem Proxy Server")
     parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
+    parser.add_argument(
         "--queue-dir", default=DEFAULT_QUEUE_DIR, help="Shared drive queue directory"
     )
     parser.add_argument(
@@ -482,6 +488,7 @@ def main():
     if api_base is None and not upstreams:
         api_base = DEFAULT_API_BASE
 
+    log.info(f"fs_proxy_server {__version__}")
     server = FileSystemProxyServer(
         queue_dir=args.queue_dir,
         api_base=api_base,

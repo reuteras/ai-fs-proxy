@@ -21,8 +21,11 @@ import json
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
+# Keep in step with pyproject.toml (tests/test_version.py).
+__version__ = "0.1.0"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -73,7 +76,7 @@ class FileSystemProxy:
         # Build request envelope
         request_data = {
             "id": request_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "method": method,
             "path": path,
             "headers": headers,
@@ -232,7 +235,7 @@ class StreamingProxyHTTPHandler(ProxyHTTPHandler):
         request_id = str(uuid.uuid4())
         request_data = {
             "id": request_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "method": self.command,
             "path": self.path,
             "headers": headers,
@@ -357,6 +360,9 @@ def main():
     global REQUEST_TIMEOUT
     parser = argparse.ArgumentParser(description="Filesystem Proxy Client")
     parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
+    parser.add_argument(
         "--queue-dir", default=DEFAULT_QUEUE_DIR, help="Shared drive queue directory"
     )
     parser.add_argument(
@@ -375,6 +381,7 @@ def main():
 
     REQUEST_TIMEOUT = args.timeout
 
+    log.info(f"fs_proxy_client {__version__}")
     proxy = FileSystemProxy(args.queue_dir)
 
     handler_class = StreamingProxyHTTPHandler if args.streaming else ProxyHTTPHandler

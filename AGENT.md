@@ -1,6 +1,8 @@
 # Agent Guide — ai-fs-proxy
 
-Two-script Python project. No build system, no package beyond `requests` (server side).
+Two-script Python project (3.11+). Nothing to build, no package beyond `requests` (server side, locked in `uv.lock`).
+
+The scripts are copied on their own to other machines, so each must stay a single file and the client stdlib only.
 
 ## Files
 
@@ -39,10 +41,20 @@ python fs_proxy_client.py --queue-dir /path/to/queue --port 8080
 
 ## Testing
 
-No test suite. Quick smoke test with curl against a running client:
+Unit tests (stdlib `unittest`, upstream HTTP is faked):
+
+```bash
+uv run --locked python -m unittest discover -s tests
+```
+
+Quick smoke test with curl against a running client:
 
 ```bash
 curl http://127.0.0.1:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"llama3","messages":[{"role":"user","content":"Hello"}]}'
 ```
+
+## Versions and releases
+
+The version is in `pyproject.toml` and in `__version__` in both scripts; `tests/test_version.py` checks that they match. Note changes under `Unreleased` in `CHANGELOG.md`. The steps for a release are in the README, "Making a release".

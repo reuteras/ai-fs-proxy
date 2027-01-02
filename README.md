@@ -20,9 +20,20 @@ Tunnels OpenAI-compatible API requests through a shared filesystem (e.g. a mappe
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - **Client (sandbox):** no external packages needed (stdlib only)
 - **Server (proxy machine):** `pip install requests`
+
+## Download
+
+Get `fs_proxy_client.py` and `fs_proxy_server.py` from the [latest release](https://github.com/reuteras/ai-fs-proxy/releases/latest), and compare them with `SHA256SUMS`:
+
+```cmd
+certutil -hashfile fs_proxy_client.py SHA256
+certutil -hashfile fs_proxy_server.py SHA256
+```
+
+Use the same version on both machines. `--version` shows it, and both scripts log it at startup.
 
 ## Quick Start
 
@@ -150,12 +161,18 @@ curl http://127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/jso
 ```
 
 Unit tests in `tests/` (stdlib `unittest`; upstream HTTP is faked) run in CI on
-Linux and Windows. Locally:
+Linux and Windows. Locally, with [uv](https://docs.astral.sh/uv/):
 
 ```cmd
-pip install requests
-python -m unittest discover -s tests
+uv run --locked python -m unittest discover -s tests
 ```
+
+## Making a release
+
+1. Set the new version: `uv version --bump minor` (or `patch`, `major`) updates `pyproject.toml` and `uv.lock`. Set `__version__` in both scripts to the same version; a test fails if they differ.
+2. In `CHANGELOG.md`, move the entries under `Unreleased` to a section for the version, `## [X.Y.Z] - YYYY-MM-DD`. It becomes the release notes.
+3. Merge the pull request.
+4. In the Actions tab, choose **Release** > **Run workflow** on `main`. It creates the tag and the release. Pushing a tag does nothing.
 
 ## How It Works
 
@@ -205,6 +222,7 @@ Files are written to `.tmp` first and then renamed. This prevents the other side
 | `--port`      | `8080`     | Local port to listen on            |
 | `--timeout`   | `300`      | Max seconds to wait for a response |
 | `--streaming` | off        | Enable SSE streaming support       |
+| `--version`   |            | Show the version and exit          |
 
 ### Server
 
@@ -217,6 +235,7 @@ Files are written to `.tmp` first and then renamed. This prevents the other side
 | `--api-key`            | `$OPENAI_API_KEY`           | API key for the upstream API                               |
 | `--cleanup-interval`   | `300`                       | Seconds between stale file cleanup                         |
 | `--ignore-cert-errors` | off                         | Disable TLS certificate verification for upstream requests |
+| `--version`            |                             | Show the version and exit                                  |
 
 ## Troubleshooting
 
