@@ -43,6 +43,11 @@ jobs:
         env:
           FILTER_REGEX_EXCLUDE: CHANGELOG.md
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Use the repo's own configs, as the pre-commit hooks do
+          LINTER_RULES_PATH: .
+          PYTHON_RUFF_CONFIG_FILE: pyproject.toml
+          MARKDOWN_CONFIG_FILE: .markdownlint.json
+          YAML_CONFIG_FILE: .github/linters/.yamllint.yml
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_JSCPD: false
           VALIDATE_MARKDOWN_PRETTIER: false
@@ -67,8 +72,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        # 3.10 is the oldest in the README
-        python-version: ["3.10", "3.15"]
+        # 3.11 is the oldest in the README
+        python-version: ["3.11", "3.15"]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,15 +85,15 @@ jobs:
         with:
           enable-cache: false
 
-      # requests pinned to the version bin's scripts use; -W error: a
-      # deprecation or syntax warning fails the run.
-      - name: Run tests
+      - name: Install dependencies
         shell: bash
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
-        run: >-
-          uv run --no-project --python "${PYTHON_VERSION}" --with requests==2.34.2
-          python -W error -m unittest discover -s tests -v
+        run: uv sync --locked --python "${PYTHON_VERSION}"
+
+      # -W error: a deprecation or syntax warning fails the run.
+      - name: Run tests
+        run: uv run --no-sync python -W error -m unittest discover -s tests -v
 
   # The required check (ruleset required-checks) that Dependabot auto-merge
   # waits for; see dev-docs docs/github.md.

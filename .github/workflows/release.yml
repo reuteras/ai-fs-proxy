@@ -1,0 +1,75 @@
+---
+# Publishes both scripts as a GitHub release. Start it from the Actions tab
+# (Release > Run workflow, on main) after merging a PR that sets the new
+# version; see "Making a release" in the README. The version comes from
+# pyproject.toml, and the tag is created here. Pushing a tag does nothing.
+name: Release
+
+"on":
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - name: Check branch
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Run the release from main, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # all tags
+
+      - name: Check that the versions match
+        run: python3 tests/test_version.py
+
+      - name: Read version
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a version like 0.2.0."
+            exit 1
+          fi
+          if git rev-parse --quiet --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::Tag v$version already exists. Set a new version first."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Release notes and checksums
+        run: |
+          mkdir dist
+          cp fs_proxy_client.py fs_proxy_server.py dist/
+          (cd dist && sha256sum fs_proxy_client.py fs_proxy_server.py > SHA256SUMS)
+          # The section for this version in CHANGELOG.md
+          awk -v heading="## [$VERSION]" '
+            /^## / { found = (index($0, heading) == 1); next }
+            found
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION."
+            exit 1
+          fi
+          cat notes.md dist/SHA256SUMS
+
+      # gh uploads the files to a draft and publishes it when all are there
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "v$VERSION" dist/*
+          --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md

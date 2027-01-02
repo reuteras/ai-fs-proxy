@@ -1,0 +1,18 @@
+[project]
+name = "ai-fs-proxy"
+# Keep in step with __version__ in both scripts (tests/test_version.py).
+version = "0.1.0"
+description = "Tunnels OpenAI-compatible API requests through a shared filesystem"
+readme = "README.md"
+requires-python = ">=3.11"
+# Only the server needs these; the client is stdlib only.
+# Lower bounds; exact versions live in uv.lock.
+dependencies = ["requests>=2.34.2"]
+
+[tool.uv]
+# Two standalone scripts: nothing to build.
+package = false
+
+[tool.ruff]
+# The oldest Python the README supports.
+target-version = "py311"
